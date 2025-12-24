@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Piggle Shop</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: white;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        h1 {
+            font-size: 1.5em;
+            margin-bottom: 5px;
+        }
+        .subtitle {
+            font-size: 0.9em;
+            opacity: 0.7;
+        }
+        .card {
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .card-title {
+            font-size: 1em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #4fc3f7;
+        }
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .status-row:last-child {
+            border-bottom: none;
+        }
+        .status-label {
+            opacity: 0.7;
+        }
+        .status-value {
+            font-weight: bold;
+        }
+        .status-ok { color: #4caf50; }
+        .status-error { color: #f44336; }
+        .status-warn { color: #ff9800; }
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: opacity 0.2s;
+        }
+        button:active {
+            opacity: 0.7;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+        .price-input {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            font-size: 0.9em;
+        }
+        input[type="text"]::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+        .result {
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 0.85em;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Piggle Shop</h1>
+        <div class="subtitle">API Test Console</div>
+    </div>
+
+    <!-- Status Card -->
+    <div class="card">
+        <div class="card-title">API Status</div>
+        <div class="status-row">
+            <span class="status-label">Server</span>
+            <span id="server-status" class="status-value">---</span>
+        </div>
+        <div class="status-row">
+            <span class="status-label">AutoEconomic API</span>
+            <span id="api-status" class="status-value">---</span>
+        </div>
+        <button class="btn-secondary" onclick="checkStatus()">Refresh Status</button>
+    </div>
+
+    <!-- Price Check Card -->
+    <div class="card">
+        <div class="card-title">Price Check</div>
+        <div class="price-input">
+            <input type="text" id="item-id" placeholder="minecraft:diamond" value="minecraft:diamond">
+        </div>
+        <button class="btn-primary" onclick="checkPrice()">Get Price</button>
+        <div id="price-result" class="result" style="margin-top: 10px; display: none;"></div>
+    </div>
+
+    <!-- Multi Price Card -->
+    <div class="card">
+        <div class="card-title">Batch Price Check</div>
+        <div class="price-input">
+            <input type="text" id="items-list" placeholder="minecraft:diamond,minecraft:iron_ingot" value="minecraft:diamond,minecraft:iron_ingot,minecraft:gold_ingot">
+        </div>
+        <button class="btn-primary" onclick="checkPrices()">Get Prices</button>
+        <div id="prices-result" class="result" style="margin-top: 10px; display: none;"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://2-piggleshop';
+
+        async function checkStatus() {
+            const serverEl = document.getElementById('server-status');
+            const apiEl = document.getElementById('api-status');
+
+            serverEl.textContent = '...';
+            serverEl.className = 'status-value';
+            apiEl.textContent = '...';
+            apiEl.className = 'status-value';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/status`);
+                const data = await res.json();
+
+                serverEl.textContent = 'Connected';
+                serverEl.className = 'status-value status-ok';
+
+                if (data.apiAvailable) {
+                    apiEl.textContent = 'Available';
+                    apiEl.className = 'status-value status-ok';
+                } else {
+                    apiEl.textContent = 'Fallback Mode';
+                    apiEl.className = 'status-value status-warn';
+                }
+            } catch (e) {
+                serverEl.textContent = 'Error';
+                serverEl.className = 'status-value status-error';
+                apiEl.textContent = 'N/A';
+                apiEl.className = 'status-value status-error';
+                console.error('Status check failed:', e);
+            }
+        }
+
+        async function checkPrice() {
+            const itemId = document.getElementById('item-id').value.trim();
+            const resultEl = document.getElementById('price-result');
+
+            if (!itemId) {
+                alert('Item ID is required');
+                return;
+            }
+
+            resultEl.style.display = 'block';
+            resultEl.textContent = 'Loading...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/price/${encodeURIComponent(itemId)}`);
+                const data = await res.json();
+                resultEl.textContent = JSON.stringify(data, null, 2);
+            } catch (e) {
+                resultEl.textContent = 'Error: ' + e.message;
+                console.error('Price check failed:', e);
+            }
+        }
+
+        async function checkPrices() {
+            const items = document.getElementById('items-list').value.trim();
+            const resultEl = document.getElementById('prices-result');
+
+            if (!items) {
+                alert('Items list is required');
+                return;
+            }
+
+            resultEl.style.display = 'block';
+            resultEl.textContent = 'Loading...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/prices?items=${encodeURIComponent(items)}`);
+                const data = await res.json();
+                resultEl.textContent = JSON.stringify(data, null, 2);
+            } catch (e) {
+                resultEl.textContent = 'Error: ' + e.message;
+                console.error('Prices check failed:', e);
+            }
+        }
+
+        // Auto-check status on load
+        window.onload = function() {
+            checkStatus();
+        };
+    </script>
+</body>
+</html>
